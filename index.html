@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Madden Defense Scout</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root{
+  --bg:#0b0f14;--card:#151a21;--accent:#1e90ff;
+  --danger:#d9534f;--warn:#f0ad4e;
+  --text:#eaeaea;--muted:#9aa4b2;
+}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,Arial;padding:16px;
+}
+h1{text-align:center;margin-bottom:6px}
+small{color:var(--muted)}
+.card{
+  background:var(--card);border-radius:14px;
+  padding:16px;margin-bottom:16px;
+  box-shadow:0 0 0 1px #1f2630;
+}
+input,select,button{
+  width:100%;padding:14px;margin-top:6px;
+  margin-bottom:12px;border-radius:12px;
+  border:none;font-size:16px;
+}
+input,select{background:#0f141c;color:var(--text)}
+button{background:var(--accent);color:#fff;font-weight:600}
+button.secondary{background:#273043}
+button.danger{background:var(--danger)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bar{
+  background:#1f2630;border-radius:10px;
+  overflow:hidden;margin:8px 0
+}
+.fill{
+  background:var(--accent);padding:6px;font-size:14px
+}
+.alert{
+  background:#221a10;border-left:4px solid var(--warn);
+  padding:12px;border-radius:10px;margin-top:10px
+}
+.call{
+  border-left:4px solid var(--accent);
+  padding-left:12px;margin-top:12px
+}
+.highlight{color:var(--accent);font-weight:700}
+</style>
+</head>
+
+<body>
+
+<h1>🏈 Madden Defense Scout</h1>
+<p style="text-align:center"><small>Live tendencies • Visual reads • Anti-cheese</small></p>
+
+<div class="card">
+  <input id="opponent" placeholder="Opponent name (User / Team)">
+  <button class="secondary" onclick="loadOpponent()">Load / Create Opponent</button>
+</div>
+
+<div class="card">
+  <h3>Log Play</h3>
+  <div class="row">
+    <select id="down">
+      <option value="1">1st</option><option value="2">2nd</option>
+      <option value="3">3rd</option><option value="4">4th</option>
+    </select>
+    <select id="distance">
+      <option>Short (1–3)</option>
+      <option>Medium (4–6)</option>
+      <option>Long (7+)</option>
+    </select>
+  </div>
+  <select id="play">
+    <option>Run</option>
+    <option>Short Pass</option>
+    <option>Deep Pass</option>
+    <option>Play Action</option>
+    <option>Screen</option>
+  </select>
+  <button onclick="addPlay()">➕ Add Play</button>
+</div>
+
+<div class="card">
+  <h3>Prediction</h3>
+  <button onclick="predict()">📊 Analyze Tendencies</button>
+  <div id="results"></div>
+</div>
+
+<div class="card">
+  <button class="danger" onclick="newGame()">🆕 New Game</button>
+</div>
+
+<script>
+let db = JSON.parse(localStorage.getItem("maddenScoutV4")) || {};
+let current = "";
+
+function save(){localStorage.setItem("maddenScoutV4",JSON.stringify(db));}
+
+function loadOpponent(){
+  current = opponent.value.trim();
+  if(!current) return alert("Enter opponent name");
+  db[current] = db[current] || [];
+  save(); alert("Loaded: "+current);
+}
+
+function addPlay(){
+  if(!current) return alert("Load opponent first");
+  db[current].push({down:down.value,dist:distance.value,play:play.value});
+  save();
+}
+
+function predict(){
+  if(!current) return;
+  let list = db[current].filter(p=>p.down===down.value && p.dist===distance.value);
+  if(!list.length){results.innerHTML="<p>No data yet.</p>";return;}
+
+  let counts={}; list.forEach(p=>counts[p.play]=(counts[p.play]||0)+1);
+  let html="<h4>Visual Tendencies</h4>";
+  let topPlay="",topPct=0;
+
+  for(let k in counts){
+    let pct=Math.round(counts[k]/list.length*100);
+    html+=`<div>${k} (${pct}%)<div class="bar">
+           <div class="fill" style="width:${pct}%"></div></div></div>`;
+    if(pct>topPct){topPct=pct;topPlay=k;}
+  }
+
+  html+=cheese(counts,list.length);
+  html+=`<div class="call"><h3 class="highlight">CALL THIS</h3>
+         <p>${defense(topPlay)}</p>
+         <small>Confidence: ${topPct}%</small></div>`;
+  results.innerHTML=html;
+}
+
+function cheese(c,total){
+  if((c["Short Pass"]||0)/total>0.55)
+    return `<div class="alert">🧀 <b>CHEESE ALERT:</b> Short pass spam (mesh/drags). Use hard flats & lurk middle.</div>`;
+  if((c["Deep Pass"]||0)/total>0.45)
+    return `<div class="alert">🧀 <b>CHEESE ALERT:</b> Shot plays. Stay in Cover 4 / Match.</div>`;
+  if((c["Run"]||0)/total>0.6)
+    return `<div class="alert">🧀 <b>CHEESE ALERT:</b> Run spam. Box + run commit.</div>`;
+  return "";
+}
+
+function defense(p){
+  if(p==="Run")return"Nickel Over • Cover 3 • Crash DL • User MLB";
+  if(p==="Short Pass")return"Nickel • Cover 2 • Hard Flats • User Sub LB";
+  if(p==="Deep Pass")return"Dime • Cover 4 Quarters • Shade Over Top";
+  if(p==="Play Action")return"Nickel • Cover 3 Match • QB Contain";
+  if(p==="Screen")return"Nickel • Cover 2 • Spy RB / Edge User";
+}
+
+function newGame(){
+  if(!current) return;
+  if(confirm("Reset opponent data?")){
+    db[current]=[]; save(); results.innerHTML="";
+  }
+}
+</script>
+
+</body>
+</html>
